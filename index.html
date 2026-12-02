@@ -1,0 +1,373 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>About You x Merry Christmas, Please Don't Call</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #080808;
+    color: white;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    font-family: Georgia, "Times New Roman", serif;
+    transition: background-color 0.025s linear;
+}
+
+body.flash-white {
+    background-color: white;
+}
+
+body.flash-black {
+    background-color: black;
+}
+
+.container {
+    width: 90%;
+    text-align: center;
+}
+
+#lyric {
+    font-size: clamp(23px, 4vw, 46px);
+    font-style: italic;
+    font-weight: normal;
+    line-height: 1.5;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+#lyric.show {
+    opacity: 1;
+}
+
+.controls {
+    position: fixed;
+    bottom: 40px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+button {
+    background: transparent;
+    border: 1px solid #555;
+    color: white;
+    padding: 10px 25px;
+    border-radius: 25px;
+    font-size: 11px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    background: white;
+    color: black;
+}
+
+#status {
+    position: fixed;
+    bottom: 95px;
+    font-family: Arial, sans-serif;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #777;
+}
+
+.progress {
+    position: fixed;
+    bottom: 20px;
+    width: 180px;
+    height: 2px;
+    background: #333;
+}
+
+#progressBar {
+    height: 100%;
+    width: 0%;
+    background: white;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <div id="lyric">About You x Merry Christmas</div>
+</div>
+
+<div id="status">LOADING SONG...</div>
+
+<div class="controls">
+    <button id="playButton">PLAY</button>
+</div>
+
+<div class="progress">
+    <div id="progressBar"></div>
+</div>
+
+<audio id="audio" preload="auto">
+    <source src="./song.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+
+// ========================================
+// LYRICS AND ORIGINAL TIMESTAMPS
+// ========================================
+
+const lyrics = [
+    [5.10, "To the tempo of your uptight"],
+    [7.37, "Is the flicker of a street light"],
+    [10.48, "You know this moment, don't ya"],
+    [13.70, "And time is strangely calm now"],
+    [16.18, "'Cause everybody's gone it's"],
+    [19.41, "Just you and your anger"],
+
+    [22.07, "Oh, golden boy, don't act like you were kind"],
+    [27.66, "You were mine but you were awful every time"],
+    [30.78, "So don't tell them what you told me"],
+    [32.88, "Don't hold me like you know me"],
+    [35.99, "I would rather burn forever"],
+
+    [39.45, "But you should know that I died slow"],
+    [43.78, "Running through the halls of your haunted home"],
+    [47.93, "And the toughest part is that we both know"],
+    [52.11, "What happened to you"],
+    [54.23, "Why you're out on your own"],
+    [57.22, "Merry Christmas, please don't call"],
+
+    [65.05, "You really left me on the line, kid"],
+    [67.65, "Holding all your baggage"],
+    [70.49, "You know I'm not your father"],
+    [73.53, "Who says welcome to your uptight"],
+    [75.84, "While it flickers like a street light"],
+    [78.98, "He flickers through your damage"],
+
+    [82.17, "Oh, golden boy, you shined a light on your home"],
+    [87.35, "And at your best you were magic, I was sold"],
+    [90.69, "But don't tell 'em what you told me"],
+    [92.98, "Don't even tell 'em that you know me"],
+    [95.96, "I would rather burn forever"],
+
+    [99.58, "But you should know that I died slow"],
+    [103.88, "Running through the halls of your haunted home"],
+    [108.00, "And the toughest part is that we both know"],
+    [112.01, "What happened to you"],
+    [114.06, "Why you're out on your own"],
+    [117.14, "Merry Christmas"],
+    [118.97, "Please don't call"],
+    [120.84, "..."],
+
+    [124.73, "One ticket out of your heavy gaze"],
+    [128.58, "I want one ticket off of your carousel"],
+    [132.59, "I want one ticket out of your heavy gaze"],
+    [136.76, "I want one ticket off of your carousel"],
+
+    [142.26, "But you should know that I died slow"],
+    [146.87, "Running through the halls of your haunted home"],
+    [151.03, "And the toughest part is that we both know"],
+    [154.96, "What happened to you"],
+    [156.93, "Why you're out on your own"],
+    [159.89, "Merry Christmas"],
+    [161.85, "Please don't call"],
+    [164.33, "Merry Christmas"],
+    [165.73, "I'm not yours at all"],
+    [168.35, "Merry Christmas"],
+
+    [170.35, "Please don't call me"],
+    [174.64, "Please don't call me"],
+    [178.89, "Please don't call me"],
+    [183.19, "Please don't call me"],
+    [187.18, "-Eggsangg"]
+];
+
+// ========================================
+// PLAYER SETTINGS
+// ========================================
+
+const audio = document.getElementById("audio");
+const lyric = document.getElementById("lyric");
+const status = document.getElementById("status");
+const playButton = document.getElementById("playButton");
+const progressBar = document.getElementById("progressBar");
+
+let currentLine = -1;
+let fadeTimer = null;
+let flickerTimer = null;
+
+// ========================================
+// FAST FLICKERING
+// ========================================
+
+function flicker() {
+
+    if (audio.paused || audio.ended) return;
+
+    document.body.classList.remove("flash-white", "flash-black");
+
+    document.body.classList.add(
+        Math.random() < 0.5 ? "flash-white" : "flash-black"
+    );
+
+    flickerTimer = setTimeout(flicker, 35 + Math.random() * 40);
+}
+
+function stopFlicker() {
+
+    clearTimeout(flickerTimer);
+    flickerTimer = null;
+
+    document.body.classList.remove("flash-white", "flash-black");
+}
+
+// ========================================
+// PLAY / PAUSE
+// ========================================
+
+playButton.addEventListener("click", async function() {
+
+    if (audio.paused) {
+
+        try {
+            await audio.play();
+            status.textContent = "NOW PLAYING";
+            playButton.textContent = "PAUSE";
+        } catch (error) {
+            status.textContent = "SONG NOT FOUND - CHECK SONG.MP3";
+            console.error("Audio error:", error);
+        }
+
+    } else {
+
+        audio.pause();
+        status.textContent = "PAUSED";
+        playButton.textContent = "PLAY";
+
+    }
+
+});
+
+// ========================================
+// LYRICS WITH TIMING CORRECTION
+// ========================================
+
+function updateLyrics() {
+
+    // Before 20 seconds: original timing.
+    // From 20 seconds onward: delay lyrics by 1 second.
+    const correction = audio.currentTime >= 20 ? 1.0 : 0;
+
+    const adjustedTime = audio.currentTime - correction;
+
+    let index = -1;
+
+    for (let i = 0; i < lyrics.length; i++) {
+
+        if (adjustedTime >= lyrics[i][0]) {
+            index = i;
+        } else {
+            break;
+        }
+
+    }
+
+    if (index !== currentLine) {
+
+        currentLine = index;
+
+        clearTimeout(fadeTimer);
+        lyric.classList.remove("show");
+
+        fadeTimer = setTimeout(() => {
+
+            lyric.textContent = index >= 0
+                ? lyrics[index][1]
+                : "";
+
+            if (index >= 0) {
+                lyric.classList.add("show");
+            }
+
+        }, 100);
+
+    }
+
+}
+
+audio.addEventListener("timeupdate", updateLyrics);
+audio.addEventListener("seeked", updateLyrics);
+
+// ========================================
+// PROGRESS BAR
+// ========================================
+
+audio.addEventListener("timeupdate", function() {
+
+    if (audio.duration && Number.isFinite(audio.duration)) {
+
+        const progress = (audio.currentTime / audio.duration) * 100;
+        progressBar.style.width = progress + "%";
+
+    }
+
+});
+
+// ========================================
+// AUDIO EVENTS
+// ========================================
+
+audio.addEventListener("play", function() {
+
+    playButton.textContent = "PAUSE";
+    status.textContent = "NOW PLAYING";
+
+    stopFlicker();
+    flicker();
+
+});
+
+audio.addEventListener("pause", function() {
+
+    if (!audio.ended) {
+        playButton.textContent = "PLAY";
+        status.textContent = "PAUSED";
+    }
+
+    stopFlicker();
+
+});
+
+audio.addEventListener("ended", function() {
+
+    playButton.textContent = "PLAY";
+    status.textContent = "SONG FINISHED";
+
+    stopFlicker();
+
+});
+
+audio.addEventListener("canplay", function() {
+    status.textContent = "READY TO PLAY";
+});
+
+audio.addEventListener("error", function() {
+    status.textContent = "ERROR LOADING SONG";
+    console.error("Could not load:", audio.currentSrc);
+});
+
+</script>
+
+</body>
+</html>
